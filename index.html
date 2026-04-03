@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EduQuest - Math Mountains</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            overflow: hidden;
+            color: white;
+        }
+
+        .game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* Mountain Background */
+        .mountains {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 60%;
+            background: 
+                radial-gradient(ellipse at 20% 80%, #4a5568 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 20%, #2d3748 0%, transparent 50%),
+                linear-gradient(to bottom, #2c5282 0%, #2a4365 100%);
+        }
+
+        /* Player Character */
+        .player {
+            position: absolute;
+            bottom: 25%;
+            left: 10%;
+            width: 40px;
+            height: 60px;
+            background: linear-gradient(#ff6b6b, #ff8e8e);
+            border-radius: 20px 20px 5px 5px;
+            transition: all 0.3s ease;
+            z-index: 10;
+            animation: idle 2s infinite;
+        }
+
+        @keyframes idle {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+
+        /* UI Panel */
+        .ui-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.8);
+            padding: 20px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+        }
+
+        .score {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .quest {
+            font-size: 18px;
+            margin-bottom: 15px;
+            min-height: 60px;
+        }
+
+        .math-input {
+            width: 100%;
+            padding: 12px;
+            font-size: 18px;
+            border: none;
+            border-radius: 8px;
+            background: rgba(255,255,255,0.9);
+            text-align: center;
+        }
+
+        .math-input:focus {
+            outline: none;
+            box-shadow: 0 0 20px rgba(100,200,255,0.5);
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 10px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 5px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #48bb78, #38a169);
+            width: 0%;
+            transition: width 0.5s ease;
+        }
+
+        /* Obstacles */
+        .obstacle {
+            position: absolute;
+            bottom: 25%;
+            width: 30px;
+            height: 30px;
+            background: #f56565;
+            border-radius: 50%;
+            animation: moveLeft 8s linear infinite;
+        }
+
+        @keyframes moveLeft {
+            0% { right: -50px; }
+            100% { right: 100vw; }
+        }
+
+        /* Success Effects */
+        .success {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 48px;
+            font-weight: bold;
+            color: #48bb78;
+            opacity: 0;
+            animation: celebrate 1s ease-out;
+            z-index: 20;
+        }
+
+        @keyframes celebrate {
+            0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+            50% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+            100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+        }
+
+        /* Level Complete */
+        .level-complete {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.95);
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            display: none;
+        }
+
+        .btn-next {
+            background: linear-gradient(45deg, #4299e1, #3182ce);
+            border: none;
+            padding: 15px 30px;
+            font-size: 18px;
+            color: white;
+            border-radius: 25px;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="mountains"></div>
+        
+        <div class="player" id="player"></div>
+
+        <div class="ui-panel">
+            <div class="score">
+                🏔️ Level: <span id="level">1</span> | 
+                XP: <span id="xp">0</span>/100 | 
+                Streak: <span id="streak">0</span>
+            </div>
+            
+            <div class="quest" id="quest">
+                🎯 Quest: Solve 2x + 5 = 13 to climb the first peak!
+            </div>
+            
+            <input type="number" class="math-input" id="answerInput" placeholder="Enter answer..." autofocus>
+            
+            <div class="progress-bar">
+                <div class="progress-fill" id="progress"></div>
+            </div>
+        </div>
+
+        <div class="success" id="success"></div>
+        
+        <div class="level-complete" id="levelComplete">
+            <h2>🎉 Level Complete!</h2>
+            <p>You mastered <strong>Linear Equations</strong>!</p>
+            <p>Next: <span id="nextQuest"></span></p>
+            <button class="btn-next" onclick="nextLevel()">Continue Adventure →</button>
+        </div>
+    </div>
+
+    <script>
+        class EduQuest {
+            constructor() {
+                this.level = 1;
+                this.xp = 0;
+                this.streak = 0;
+                this.maxXP = 100;
+                this.questions = [
+                    { q: "2x + 5 = 13", a: 4, topic: "Linear Equations" },
+                    { q: "3x - 7 = 11", a: 6, topic: "Linear Equations" },
+                    { q: "15 ÷ 3 × 2", a: 10, topic: "Order of Operations" },
+                    { q: "√16 + 3²", a: 13, topic: "Exponents & Roots" },
+                    { q: "(4 + 5) × 2 - 3", a: 16, topic: "Parentheses" }
+                ];
+                this.currentQuestion = 0;
+                this.init();
+            }
+
+            init() {
+                this.updateUI();
+                this.spawnObstacle();
+                document.getElementById('answerInput').addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') this.checkAnswer();
+                });
+                this.loadNextQuestion();
+            }
+
+            loadNextQuestion() {
+                const q = this.questions[this.currentQuestion % this.questions.length];
+                document.getElementById('quest').innerHTML = `🎯 Quest: ${q.q}`;
+                this.correctAnswer = q.a;
+                this.currentTopic = q.topic;
+            }
+
+            checkAnswer() {
+                const input = parseFloat(document.getElementById('answerInput').value);
+                
+                if (input === this.correctAnswer) {
+                    this.streak++;
+                    this.xp += 25;
+                    this.showSuccess('✅ Correct!');
+                    
+                    if (this.xp >= this.maxXP) {
+                        this.levelUp();
+                    } else {
+                        this.updateProgress();
+                        setTimeout(() => {
+                            this.currentQuestion++;
+                            this.loadNextQuestion();
+                            document.getElementById('answerInput').value = '';
+                            this.spawnObstacle();
+                        }, 1000);
+                    }
+                } else {
+                    this.streak = 0;
+                    this.showSuccess('❌ Try again!');
+                    document.getElementById('answerInput').value = '';
+                }
+            }
+
+            levelUp() {
+                this.level++;
+                this.xp = 0;
+                document.getElementById('levelComplete').style.display = 'block';
+                document.getElementById('nextQuest').textContent = this.questions[(this.currentQuestion + 1) % this.questions.length].q;
+            }
+
+            updateProgress() {
+                const percent = (this.xp / this.maxXP) * 100;
+                document.getElementById('progress').style.width = percent + '%';
+            }
+
+            updateUI() {
+                document.getElementById('level').textContent = this.level;
+                document.getElementById('xp').textContent = this.xp;
+                document.getElementById('streak').textContent = this.streak;
+            }
+
+            showSuccess(message) {
+                const successEl = document.getElementById('success');
+                successEl.textContent = message;
+                successEl.style.animation = 'none';
+                successEl.offsetHeight; // Trigger reflow
+                successEl.style.animation = null;
+            }
+
+            spawnObstacle() {
+                const obstacle = document.createElement('div');
+                obstacle.className = 'obstacle';
+                obstacle.style.bottom = (25 + Math.random() * 20) + '%';
+                document.body.appendChild(obstacle);
+                
+                setTimeout(() => {
+                    if (obstacle.parentNode) {
+                        obstacle.parentNode.removeChild(obstacle);
+                    }
+                }, 8000);
+            }
+        }
+
+        // Global functions
+        let game;
+        window.nextLevel = function() {
+            document.getElementById('levelComplete').style.display = 'none';
+            game.xp = 0;
+            game.updateUI();
+            game.updateProgress();
+            game.currentQuestion++;
+            game.loadNextQuestion();
+            document.getElementById('answerInput').value = '';
+            game.spawnObstacle();
+        };
+
+        // Start game
+        window.onload = () => {
+            game = new EduQuest();
+        };
+    </script>
+</body>
+</html>
